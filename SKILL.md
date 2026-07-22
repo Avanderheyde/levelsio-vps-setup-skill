@@ -1,6 +1,6 @@
 ---
 name: levelsio-vps-deploy
-description: Set up a web app on a single cheap, hardened VPS the "levels.io" way — one Hetzner/DigitalOcean box running Next.js (or any Node app) on SQLite + Caddy (auto-HTTPS) + systemd, secured with Tailscale, optionally behind Cloudflare. Offers TWO workflows the user picks between — Path A: develop on your own computer and deploy to the VPS for cheap hosting; Path B (the full levels.io way): develop ON the VPS itself with Claude Code running in tmux, connecting via Termius from laptop or phone over Tailscale, with edits going live in seconds. Use when the user wants cheap single-server hosting, asks to provision a Hetzner/DigitalOcean VPS, wants to deploy a Next.js/Node app WITHOUT Vercel/Supabase/Kubernetes, wants to develop on a server / code from their phone / run Claude Code persistently on a VPS, mentions the "levels.io method" / "one big server" / "boring tech" / tmux / Tailscale / Termius, or asks how to self-host a small app for a flat ~$8/mo.
+description: Set up a web app on a single cheap, hardened VPS the "levels.io" way — one Hetzner/DigitalOcean box running Next.js (or any Node app) on SQLite + Caddy (auto-HTTPS) + systemd, secured with Tailscale, put behind a Cloudflare domain, and set up to charge money with Stripe. The whole "idea → app that makes money on a cheap VPS" path. Offers TWO workflows the user picks between — Path A: develop on your own computer and deploy to the VPS for cheap hosting; Path B (the full levels.io way): develop ON the VPS itself with Claude Code running in tmux, connecting via Termius from laptop or phone over Tailscale, with edits going live in seconds. The domain (Cloudflare) and payments (Stripe) steps each offer full-auto (the agent creates everything with your API keys) or manual (you click the dashboard, the agent verifies) modes. Use when the user wants cheap single-server hosting, asks to provision a Hetzner/DigitalOcean VPS, wants to deploy a Next.js/Node app WITHOUT Vercel/Supabase/Kubernetes, wants to develop on a server / code from their phone / run Claude Code persistently on a VPS, wants to put a domain on their app / point Cloudflare DNS at a VPS / hide the origin behind Cloudflare, wants to charge users / add Stripe subscriptions / set up a paywall / take payments / "make money", mentions the "levels.io method" / "one big server" / "boring tech" / tmux / Tailscale / Termius, or asks how to self-host a small app for a flat ~$8/mo.
 ---
 
 # levelsio-vps-deploy
@@ -8,6 +8,13 @@ description: Set up a web app on a single cheap, hardened VPS the "levels.io" wa
 Run a web app on **one cheap, hardened VPS** — the levels.io way. No Kubernetes,
 no microservices, no managed PaaS. One box, boring tech, vertical scaling, ship
 fast.
+
+The full arc is **idea → app that makes money on a cheap VPS**: provision + secure
+the box, deploy the app, put a **domain** on it (Cloudflare), and **charge money**
+(Stripe). The last two steps each let the user choose *full-auto* (hand the agent
+an API key, it creates everything) or *manual* (they click the dashboard, the
+agent verifies each step read-only). If they already have a domain and an
+activated Stripe account, going from a running app to taking payments is minutes.
 
 ## First: pick the workflow (ask the user)
 
@@ -43,6 +50,7 @@ just my cheap host."
 | Process mgmt | systemd unit, `Restart=always` | survives crashes and reboots |
 | Dev (Path B) | Claude Code + tmux, Termius client | persistent on-box development from any device |
 | Edge (optional) | Cloudflare in front | DNS, origin hiding, WAF, caching |
+| Payments (optional) | Stripe subscriptions, webhook → SQLite entitlement | charge money; one account per product |
 | Backups | Litestream → S3/R2 | continuous offsite SQLite replication |
 
 Vertically scale the box (more RAM/CPU) long before you reach for distribution.
@@ -211,6 +219,49 @@ Setup, after Phase 1 + Tailscale:
    device. The tmux mechanics are in `references/remote-claude-code-tmux.md`
    (also publishable on its own).
 
+## Phase 3 — Put a domain on it (Cloudflare)
+
+Once the app serves on the box, give it a real domain with auto-HTTPS, DDoS
+protection, and a hidden origin. **Requirement:** a domain you own that's already
+an **Active zone** in a Cloudflare account (nameservers pointed at Cloudflare —
+that registrar step can't be scripted). Then it's one **proxied A record** →
+your VPS IP, plus **SSL mode Full (strict)**.
+
+Ask the user which mode they want:
+
+- **Full-auto** — they give the agent a scoped Cloudflare API token; the agent runs
+  `scripts/setup-cloudflare-dns.sh` to create the record and set SSL mode.
+- **Manual** — they add the A record in the dashboard; the agent verifies with
+  `dig`/`curl` that traffic resolves through Cloudflare.
+
+Then lock the origin to Cloudflare only (set `CLOUDFLARE_ONLY_443="true"` in
+`scripts/lock-down-tailscale.sh` and run it — *after* confirming the site loads
+through Cloudflare). Full walkthrough: `references/domain-cloudflare.md`. A public
+domain is a prerequisite for the Stripe webhook in Phase 4.
+
+## Phase 4 — Charge money (Stripe)
+
+Turn the app into one that takes payments: a product with monthly + annual prices,
+a webhook that writes subscription state into SQLite, and an entitlement gate that
+unlocks paid features only while paid-through. **Requirement:** an **activated**
+Stripe account (can accept live charges); an unactivated account can still build
+and test everything in **test mode**.
+
+Ask the user which mode they want:
+
+- **Full-auto** — they hand the agent a full-access live secret key (`sk_live_…`,
+  read from a `0600` file); the agent runs `scripts/setup-stripe.sh` to create the
+  product, both prices, and the webhook in one shot.
+- **Manual** — they click through the Stripe dashboard; the agent verifies each
+  price/webhook read-only (what most people did before automating).
+
+Two gotchas the reference covers: **grandfather existing users in the same
+migration that ships the paywall** (or you lock everyone out), and **give each
+product its own Stripe account** under one Organization (not Connect) so the
+customer never sees the parent company at checkout. Always run a **test-mode smoke**
+(buy with `4242…`, confirm unlock, cancel, confirm lock) before real money, then a
+one-time **live smoke + refund**. Full walkthrough: `references/monetize-stripe.md`.
+
 ## Secrets — non-negotiable rules
 
 - Secrets live **only** in `/etc/<app>/env` on the server (mode `0640`,
@@ -250,6 +301,11 @@ The DB file lives outside the deploy target (e.g. `/var/lib/<app>/data.db`) so
   the live-edit workflow, phone development.
 - `references/remote-claude-code-tmux.md` — the tmux/persistent-Claude-Code
   module (self-contained; also published standalone).
+- `references/domain-cloudflare.md` — Phase 3: put a domain on Cloudflare, proxied
+  A record → VPS, Full (strict) SSL, origin lockdown. Full-auto or manual.
+- `references/monetize-stripe.md` — Phase 4: Stripe subscriptions end to end —
+  product/prices/webhook, entitlement gate, grandfathering, account-per-product,
+  test + live smoke. Full-auto or manual.
 - `references/troubleshooting.md` — `SQLITE_BUSY`, native bindings, Caddy certs,
   systemd env, `/srv` perms, plus Claude-login / tmux / Tailscale-lockout fixes.
 
@@ -261,6 +317,10 @@ The DB file lives outside the deploy target (e.g. `/var/lib/<app>/data.db`) so
   Cloudflare-only 443). Run after Tailscale is confirmed working.
 - `scripts/setup-dev-on-vps.sh` — Path B: install Claude Code + tmux + `tm` helper.
 - `scripts/deploy.sh` — Path A: repeatable build-on-box deploy.
+- `scripts/setup-cloudflare-dns.sh` — Phase 3 full-auto: create the proxied A
+  record + set SSL mode via the Cloudflare API.
+- `scripts/setup-stripe.sh` — Phase 4 full-auto: create the product, monthly +
+  annual prices, and the webhook endpoint via a live secret key.
 
 All use `set -euo pipefail`, are commented, and have a clearly marked `CONFIG`
 block at the top. Review and edit before running.
