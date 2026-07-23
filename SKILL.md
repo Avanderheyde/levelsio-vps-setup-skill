@@ -1,6 +1,25 @@
 ---
 name: levelsio-vps-deploy
-description: Set up a web app on a single cheap, hardened VPS the "levels.io" way — one Hetzner/DigitalOcean box running Next.js (or any Node app) on SQLite + Caddy (auto-HTTPS) + systemd, secured with Tailscale, put behind a Cloudflare domain, and set up to charge money with Stripe. The whole "idea → app that makes money on a cheap VPS" path. Offers TWO workflows the user picks between — Path A: develop on your own computer and deploy to the VPS for cheap hosting; Path B (the full levels.io way): develop ON the VPS itself with Claude Code running in tmux, connecting via Termius from laptop or phone over Tailscale, with edits going live in seconds. The domain (Cloudflare) and payments (Stripe) steps each offer full-auto (the agent creates everything with your API keys) or manual (you click the dashboard, the agent verifies) modes. Use when the user wants cheap single-server hosting, asks to provision a Hetzner/DigitalOcean VPS, wants to deploy a Next.js/Node app WITHOUT Vercel/Supabase/Kubernetes, wants to develop on a server / code from their phone / run Claude Code persistently on a VPS, wants to put a domain on their app / point Cloudflare DNS at a VPS / hide the origin behind Cloudflare, wants to charge users / add Stripe subscriptions / set up a paywall / take payments / "make money", mentions the "levels.io method" / "one big server" / "boring tech" / tmux / Tailscale / Termius, or asks how to self-host a small app for a flat ~$8/mo.
+description: >-
+  Set up a web app on a single cheap, hardened VPS the "levels.io" way — one
+  Hetzner/DigitalOcean box running Next.js (or any Node app) on SQLite + Caddy
+  (auto-HTTPS) + systemd, secured with Tailscale, put behind a Cloudflare domain,
+  and set up to charge money with Stripe. The whole "idea → app that makes money
+  on a cheap VPS" path. Offers TWO workflows the user picks between — Path A,
+  develop on your own computer and deploy to the VPS for cheap hosting; Path B
+  (the full levels.io way), develop ON the VPS itself with Claude Code running in
+  tmux, connecting via Termius from laptop or phone over Tailscale, with edits
+  going live in seconds. The domain (Cloudflare) and payments (Stripe) steps each
+  offer full-auto (the agent creates everything with your API keys) or manual (you
+  click the dashboard, the agent verifies) modes. Use when the user wants cheap
+  single-server hosting, asks to provision a Hetzner/DigitalOcean VPS, wants to
+  deploy a Next.js/Node app WITHOUT Vercel/Supabase/Kubernetes, wants to develop
+  on a server / code from their phone / run Claude Code persistently on a VPS,
+  wants to put a domain on their app / point Cloudflare DNS at a VPS / hide the
+  origin behind Cloudflare, wants to charge users / add Stripe subscriptions / set
+  up a paywall / take payments / "make money", mentions the "levels.io method" /
+  "one big server" / "boring tech" / tmux / Tailscale / Termius, or asks how to
+  self-host a small app for a flat ~$8/mo.
 ---
 
 # levelsio-vps-deploy
