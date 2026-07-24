@@ -19,6 +19,13 @@ It offers **two workflows you pick between**:
 Both share the same hardened foundation, with **Tailscale** locking SSH to a
 private network so the box is invisible to the public internet.
 
+Then it takes you the rest of the way to **an app that makes money**: put a
+**domain** on it with **Cloudflare** (proxied DNS + hidden origin) and **charge
+users** with **Stripe** subscriptions (checkout, webhook → SQLite entitlement,
+paywall). The domain and payments steps each let you choose **full-auto** (hand
+the agent an API key and it creates everything) or **manual** (you click the
+dashboard while the agent verifies each step).
+
 **Who it's for:** indie devs, "vibe coders", and bootstrapped founders who want
 to ship a small-to-medium app for a flat ~$8/month instead of stacking managed
 services — and want a cheap, always-on machine they can develop on from anywhere.
@@ -36,7 +43,13 @@ services — and want a cheap, always-on machine they can develop on from anywhe
 - **On-VPS development (Path B):** Claude Code + **tmux** with a "one session per
   folder" helper, so Claude survives disconnects and you reattach from any device
   via **Termius**.
-- **Edge (optional):** Cloudflare in front for DNS, origin hiding, WAF, caching.
+- **Domain / edge (optional):** a domain on **Cloudflare** — proxied DNS pointed
+  at the VPS, Full (strict) TLS, origin hidden and firewalled to Cloudflare-only.
+  Full-auto (API token) or manual (dashboard).
+- **Payments (optional):** **Stripe** subscriptions — product + monthly/annual
+  prices, a webhook that writes entitlement into SQLite, an `isPaid()` gate, and
+  grandfathering so a new paywall never locks out existing users. Full-auto
+  (`sk_live_` key) or manual (dashboard).
 - **Backups:** Litestream streaming the SQLite file to S3 / Cloudflare R2.
 - **Security baked in:** non-root deploy user, key-only SSH, `ufw` firewall (SSH
   restricted to the tailnet), `fail2ban`, unattended security upgrades, secrets in
@@ -51,11 +64,15 @@ scripts/provision.sh                    # one-time server lockdown + install, in
 scripts/lock-down-tailscale.sh          # restrict SSH to the tailnet (+ optional CF-only 443)
 scripts/setup-dev-on-vps.sh             # Path B: install Claude Code + tmux + tm helper
 scripts/deploy.sh                       # Path A: repeatable build-on-box deploy
+scripts/setup-cloudflare-dns.sh         # Phase 3 full-auto: proxied A record + SSL mode via CF API
+scripts/setup-stripe.sh                 # Phase 4 full-auto: product + prices + webhook via sk_live
 references/provision-hetzner.md         # create the server: hcloud, API token, 1st + Nth box
 references/architecture.md              # hosting diagram, rationale, scaling, backups
 references/security-tailscale.md        # Tailscale lockdown, lockout-safe ordering, recovery
 references/develop-on-vps.md            # Path B end to end: Termius, Claude login, live edit
 references/remote-claude-code-tmux.md   # the tmux/persistent-Claude module (standalone-ready)
+references/domain-cloudflare.md         # Phase 3: domain on Cloudflare, proxied DNS, origin lockdown
+references/monetize-stripe.md           # Phase 4: Stripe subscriptions, entitlement gate, go-live
 references/troubleshooting.md           # SQLITE_BUSY, bindings, Caddy, systemd, tmux, lockout
 LICENSE                                 # MIT
 ```
@@ -238,6 +255,29 @@ phone. See `references/remote-claude-code-tmux.md`.
 That's the whole loop: **Tailscale on both ends → SSH in with Termius → `tm` →
 `claude` → `/login` → build → `Ctrl-b d` to leave it running.** One cheap box you
 develop on from anywhere.
+
+### 4. Put a domain on it (Cloudflare, optional)
+
+Once the app serves on the box, give it a real domain with auto-HTTPS and a hidden
+origin. **Requirement:** a domain you own that's already an **Active zone** in
+Cloudflare (nameservers pointed at Cloudflare — the one step that can't be
+scripted). Then it's a single **proxied A record → your VPS IP** plus **SSL mode
+Full (strict)** — either full-auto (`scripts/setup-cloudflare-dns.sh` with a scoped
+API token) or by hand in the dashboard while Claude verifies with `dig`/`curl`.
+Finish by locking the origin to Cloudflare only (`CLOUDFLARE_ONLY_443="true"` in
+`scripts/lock-down-tailscale.sh`). Full walkthrough: `references/domain-cloudflare.md`.
+
+### 5. Charge money (Stripe, optional)
+
+Turn it into an app that takes payments. **Requirement:** an **activated** Stripe
+account (an unactivated one can still build + test in test mode). Claude sets up a
+product with monthly/annual prices, a webhook that syncs subscription state into
+SQLite, and an entitlement gate that unlocks paid features only while paid-through
+— full-auto (`scripts/setup-stripe.sh` with a live secret key) or manual (you
+click, Claude verifies). It also handles **grandfathering** existing users so the
+new paywall doesn't lock anyone out, and recommends **one Stripe account per
+product**. Always run a test-mode smoke before real money. Full walkthrough:
+`references/monetize-stripe.md`.
 
 ## Cost comparison
 
