@@ -1,3 +1,5 @@
+
+
 # levelsio-vps-setup-skill
 
 A [Claude Code Agent Skill](https://docs.claude.com/en/docs/claude-code/skills)
@@ -105,7 +107,7 @@ If you don't already have a VPS, Claude can spin one up for you with Hetzner's
 (`brew install hcloud`), and authenticate yourself so the token stays private:
 
 ```bash
-! hcloud context create personal-apps     # paste the token at the hidden prompt
+hcloud context create personal-apps     # paste the token at the hidden prompt
 ```
 
 Then edit + run the create script (or just ask Claude to "create a Hetzner server
